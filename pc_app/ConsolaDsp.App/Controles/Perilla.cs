@@ -99,31 +99,31 @@ public sealed class Perilla : FrameworkElement
         var acento = Recurso("Acento", Colors.DodgerBlue);
         var borde = Recurso("Borde", Colors.DimGray);
 
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // toda el área recibe el ratón
-        var pistaPen = new Pen(borde, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        var pistaPen = new Pen(new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x30)), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         dc.DrawGeometry(null, pistaPen, Arco(c, r, -AnguloMax, AnguloMax));
 
         double angulo = AnguloDe(Valor);
         if (Math.Abs(angulo) > 0.5)
         {
-            var valorPen = new Pen(acento, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            var valorPen = new Pen(acento, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             dc.DrawGeometry(null, valorPen, Arco(c, r, Math.Min(0, angulo), Math.Max(0, angulo)));
         }
 
-        // cuerpo metálico oscuro estilo consola profesional
-        double rc = r - 9;
-        var cuerpo = new RadialGradientBrush(Color.FromRgb(0x2D, 0x3A, 0x4F), Color.FromRgb(0x14, 0x1B, 0x28))
+        // Dial mate minimalista
+        double rc = r - 7;
+        var cuerpo = new RadialGradientBrush(Color.FromRgb(0x23, 0x23, 0x28), Color.FromRgb(0x16, 0x16, 0x1A))
         {
             GradientOrigin = new Point(0.35, 0.28),
         };
-        dc.DrawEllipse(cuerpo, new Pen(new SolidColorBrush(Color.FromRgb(0x3B, 0x4C, 0x66)), 1.5), c, rc, rc);
+        dc.DrawEllipse(cuerpo, new Pen(new SolidColorBrush(Color.FromRgb(0x2E, 0x2E, 0x36)), 1), c, rc, rc);
         if (IsKeyboardFocused)
         {
-            dc.DrawEllipse(null, new Pen(Recurso("AcentoClaro", Colors.LightBlue), 1.2), c, rc + 2, rc + 2);
+            dc.DrawEllipse(null, new Pen(acento, 1), c, rc + 2, rc + 2);
         }
-        var p0 = Polar(c, rc * 0.34, angulo);
-        var p1 = Polar(c, rc * 0.82, angulo);
-        dc.DrawLine(new Pen(Recurso("AcentoClaro", Colors.LightSkyBlue), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
+        var p0 = Polar(c, rc * 0.36, angulo);
+        var p1 = Polar(c, rc * 0.80, angulo);
+        dc.DrawLine(new Pen(Brushes.White, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
     }
 
     private double AnguloDe(double v)

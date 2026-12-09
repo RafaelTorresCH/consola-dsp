@@ -17,9 +17,9 @@ public sealed class CurvaEcualizador : FrameworkElement
 {
     private const double DbEscala = 15;                // eje de −15 a +15 dB
     private const int PuntosCurva = 240;
-    private const double RadioPunto = 7.5;
+    private const double RadioPunto = 6.5;
     private const double RadioToque = 16;
-    private static readonly Thickness Margen = new(44, 18, 28, 38);
+    private static readonly Thickness Margen = new(38, 16, 26, 26);
     private static readonly double[] MarcasHz = { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 };
     private static readonly double[] MarcasDb = { -12, -6, 0, 6, 12 };
 
@@ -111,39 +111,36 @@ public sealed class CurvaEcualizador : FrameworkElement
     {
         var area = Area;
         double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var suave = Recurso("TextoSuave", Colors.Gray);
-        var rejilla = new Pen(new SolidColorBrush(Color.FromArgb(0x66, 0x33, 0x41, 0x55)), 1);
+        var tenue = Recurso("TextoTenue", Colors.DimGray);
+        var rejilla = new Pen(new SolidColorBrush(Color.FromRgb(0x1B, 0x1B, 0x20)), 1);
         rejilla.Freeze();
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
 
-        // Fondo del área de gráfica con gradiente sutil de estudio
-        var fondoGrafica = new LinearGradientBrush(
-            Color.FromRgb(0x0E, 0x15, 0x22),
-            Color.FromRgb(0x13, 0x1C, 0x2C),
-            90);
-        dc.DrawRoundedRectangle(fondoGrafica, new Pen(Recurso("Borde", Colors.DimGray), 1), area, 8, 8);
+        // Fondo minimalista plano y sutil
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x13)),
+            new Pen(new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x25)), 1), area, 10, 10);
 
         foreach (double marca in MarcasDb)
         {
             double y = Y(marca);
             dc.DrawLine(marca == 0
-                ? new Pen(new SolidColorBrush(Color.FromArgb(0xAA, 0x64, 0x74, 0x8B)), 1.2) { DashStyle = DashStyles.Dash }
+                ? new Pen(new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x3A)), 1)
                 : rejilla,
-                new Point(area.Left, y), new Point(area.Right, y));
-            Texto(dc, marca.ToString("+0;−0;0", CultureInfo.InvariantCulture), new Point(area.Left - 8, y), suave, ppd, alinearDerecha: true);
+                new Point(area.Left + 1, y), new Point(area.Right - 1, y));
+            Texto(dc, marca.ToString("+0;−0;0", CultureInfo.InvariantCulture), new Point(area.Left - 8, y), tenue, ppd, alinearDerecha: true);
         }
         foreach (double f in MarcasHz)
         {
             double x = X(f);
-            if (x > area.Left + 1 && x < area.Right - 1)
+            if (x > area.Left + 2 && x < area.Right - 2)
             {
-                dc.DrawLine(rejilla, new Point(x, area.Top), new Point(x, area.Bottom));
+                dc.DrawLine(rejilla, new Point(x, area.Top + 1), new Point(x, area.Bottom - 1));
             }
             string t = f >= 1000 ? (f / 1000).ToString(CultureInfo.InvariantCulture) + "k" : f.ToString(CultureInfo.InvariantCulture);
-            Texto(dc, t, new Point(x, area.Bottom + 13), suave, ppd, centrar: true);
+            Texto(dc, t, new Point(x, area.Bottom + 13), tenue, ppd, centrar: true);
         }
-        Texto(dc, "dB", new Point(area.Left - 8, area.Top - 9), suave, ppd, alinearDerecha: true);
-        Texto(dc, "Hz", new Point(area.Right + 14, area.Bottom + 13), suave, ppd, centrar: true);
+        Texto(dc, "dB", new Point(area.Left - 8, area.Top - 8), tenue, ppd, alinearDerecha: true);
+        Texto(dc, "Hz", new Point(area.Right + 13, area.Bottom + 13), tenue, ppd, centrar: true);
 
         var bandas = Bandas;
         if (bandas == null || bandas.Count == 0)
@@ -172,28 +169,29 @@ public sealed class CurvaEcualizador : FrameworkElement
         }
         var colorAcento = (Recurso("Acento", Colors.DodgerBlue) as SolidColorBrush)?.Color ?? Colors.DodgerBlue;
         var brillo = new LinearGradientBrush(
-            Color.FromArgb(0x55, colorAcento.R, colorAcento.G, colorAcento.B),
-            Color.FromArgb(0x0D, colorAcento.R, colorAcento.G, colorAcento.B),
+            Color.FromArgb(0x36, colorAcento.R, colorAcento.G, colorAcento.B),
+            Color.FromArgb(0x06, colorAcento.R, colorAcento.G, colorAcento.B),
             90);
         dc.DrawGeometry(brillo, null, relleno);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(0x50, colorAcento.R, colorAcento.G, colorAcento.B)), 6) { LineJoin = PenLineJoin.Round }, linea);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(colorAcento), 2.5) { LineJoin = PenLineJoin.Round }, linea);
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(colorAcento), 2.2) { LineJoin = PenLineJoin.Round }, linea);
 
         foreach (var b in bandas)
         {
             var p = PuntoDe(b, ajustes);
             bool activo = b == _arrastrada || b == _encima;
-            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(activo ? (byte)0x65 : (byte)0x38, colorAcento.R, colorAcento.G, colorAcento.B)), null, p,
-                RadioPunto + (activo ? 8 : 5), RadioPunto + (activo ? 8 : 5));
-            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x0B, 0x0F, 0x17)), new Pen(new SolidColorBrush(colorAcento), 2.8), p, RadioPunto, RadioPunto);
-            dc.DrawEllipse(new SolidColorBrush(Colors.White), null, p, 2.2, 2.2);
-            Texto(dc, b.GananciaTexto.Replace(" dB", ""), new Point(Math.Clamp(p.X, area.Left + 14, area.Right - 14), area.Bottom + 28),
-                Recurso("Texto", Colors.White), ppd, centrar: true);
-            if (ModoAvanzado)
+            if (activo)
             {
-                double arriba = p.Y - 22 < area.Top + 8 ? p.Y + 22 : p.Y - 22;
-                Texto(dc, b.DetalleTexto, new Point(Math.Clamp(p.X, area.Left + 52, area.Right - 52), arriba),
-                    Recurso("AcentoClaro", Colors.LightSkyBlue), ppd, centrar: true);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x45, colorAcento.R, colorAcento.G, colorAcento.B)), null, p,
+                    RadioPunto + 7, RadioPunto + 7);
+            }
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0D)), new Pen(new SolidColorBrush(colorAcento), 2.4), p, RadioPunto, RadioPunto);
+            dc.DrawEllipse(Brushes.White, null, p, 2, 2);
+            if (ModoAvanzado || activo)
+            {
+                double arriba = p.Y - 20 < area.Top + 8 ? p.Y + 20 : p.Y - 20;
+                string txt = ModoAvanzado ? b.DetalleTexto : b.GananciaTexto;
+                Texto(dc, txt, new Point(Math.Clamp(p.X, area.Left + 46, area.Right - 46), arriba),
+                    Recurso("Texto", Colors.White), ppd, centrar: true);
             }
         }
     }

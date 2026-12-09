@@ -45,7 +45,7 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     private bool _silenciado;
     private bool _bypass;
     private bool _modoAvanzado;
-    private bool _mostrarEstadisticas = true;
+    private bool _mostrarEstadisticas;
     private PresetItem? _presetElegido;
     private CancionItem? _cancionElegida;
     private bool _cambiandoLista;  // se rehace la lista: la selección no abre canciones
@@ -66,8 +66,9 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     private string _statFrecuenciaOriginal = "—";
     private string _statBitrateOriginal = "—";
     private string _statCanalesBits = "—";
-    private string _statPipelineSalida = "96,0 kHz · 24-bit Q1.31 · 4 608 kbps";
-    private string _statRemuestreo = "Sin archivo";
+    private string _statPipelineSalida = "96 kHz · 24-bit Q1.31 · 4 608 kbps";
+    private string _statRemuestreo = "Sin canción seleccionada";
+    private string _statResumenPista = "96 kHz · 24-bit Q1.31";
     private double _statBuferPct;
     private string _statBuferTexto = "Sin conexión";
     private string _statVacios = "0 (OK)";
@@ -269,7 +270,23 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     }
 
     public bool ModoAvanzado { get => _modoAvanzado; set => Fijar(ref _modoAvanzado, value); }
-    public bool MostrarEstadisticas { get => _mostrarEstadisticas; set => Fijar(ref _mostrarEstadisticas, value); }
+    public bool MostrarEstadisticas
+    {
+        get => _mostrarEstadisticas;
+        set
+        {
+            if (Fijar(ref _mostrarEstadisticas, value))
+            {
+                Avisar(nameof(MostrarEcualizador));
+            }
+        }
+    }
+    public bool MostrarEcualizador
+    {
+        get => !_mostrarEstadisticas;
+        set => MostrarEstadisticas = !value;
+    }
+    public string StatResumenPista { get => _statResumenPista; private set => Fijar(ref _statResumenPista, value); }
 
     // ---- estadísticas para nerds ------------------------------------------------------
 
@@ -846,7 +863,8 @@ public sealed class PrincipalViewModel : Observable, IDisposable
             StatFrecuenciaOriginal = "—";
             StatBitrateOriginal = "—";
             StatCanalesBits = "—";
-            StatRemuestreo = "Sin archivo";
+            StatRemuestreo = "Sin canción seleccionada";
+            StatResumenPista = "96 kHz · 24-bit Q1.31";
             return;
         }
         string tamMb = m.TamanoBytes > 0 ? $"{m.TamanoBytes / (1024.0 * 1024.0):0.00} MB" : "";
@@ -857,9 +875,11 @@ public sealed class PrincipalViewModel : Observable, IDisposable
         string bits = m.BitsPorMuestra > 0 ? (m.EsFloat ? $"{m.BitsPorMuestra}-bit float" : $"{m.BitsPorMuestra}-bit") : "N/D";
         StatCanalesBits = $"{ch} · {bits}";
         StatRemuestreo = m.FrecuenciaHz == Config.FsHz
-            ? "Nativo 1:1 (sin remuestreo)"
+            ? "Nativo 1:1 (96 kHz)"
             : $"Remuestreo {m.FrecuenciaHz / 1000.0:0.#} → 96 kHz";
-        StatPipelineSalida = $"96,0 kHz · 24-bit Q1.31 · {Config.FsHz * Config.Canales * 24 / 1000:N0} kbps PCM";
+        StatPipelineSalida = $"96 kHz · 24-bit Q1.31 · {Config.FsHz * Config.Canales * 24 / 1000:N0} kbps PCM";
+        string brCorto = m.BitrateKbps > 0 ? $" · {m.BitrateKbps:N0} kbps" : "";
+        StatResumenPista = $"{m.Formato} · {m.FrecuenciaHz / 1000.0:0.#} kHz{brCorto}  →  96 kHz 24-bit";
     }
 
     private void ActualizarEstadisticas()
