@@ -46,6 +46,7 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     private bool _bypass;
     private bool _modoAvanzado;
     private bool _mostrarEstadisticas;
+    private bool _temaOscuro = true;
     private PresetItem? _presetElegido;
     private CancionItem? _cancionElegida;
     private bool _cambiandoLista;  // se rehace la lista: la selección no abre canciones
@@ -97,8 +98,11 @@ public sealed class PrincipalViewModel : Observable, IDisposable
         }
         _volumenPct = _ajustes.VolumenPct;
         _presetElegido = Presets[_ajustes.Preset];
+        _temaOscuro = _ajustes.TemaOscuro;
+        GestorTema.Aplicar(_temaOscuro);
 
         AbrirCmd = new Comando(Abrir);
+        AlternarTemaCmd = new Comando(() => TemaOscuro = !TemaOscuro);
         ElegirCarpetaCmd = new Comando(ElegirCarpeta);
         ActualizarBibliotecaCmd = new Comando(CargarBiblioteca);
         QuitarCancionCmd = new Comando(QuitarCancion, () => _cancionElegida is { DeCarpeta: false });
@@ -135,6 +139,7 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     public ObservableCollection<CancionItem> Canciones { get; } = new();
 
     public Comando AbrirCmd { get; }
+    public Comando AlternarTemaCmd { get; }
     public Comando ElegirCarpetaCmd { get; }
     public Comando ActualizarBibliotecaCmd { get; }
     public Comando QuitarCancionCmd { get; }
@@ -281,6 +286,23 @@ public sealed class PrincipalViewModel : Observable, IDisposable
             }
         }
     }
+    public bool TemaOscuro
+    {
+        get => _temaOscuro;
+        set
+        {
+            if (Fijar(ref _temaOscuro, value))
+            {
+                _ajustes.TemaOscuro = value;
+                _ajustes.Guardar();
+                GestorTema.Aplicar(value);
+                Avisar(nameof(TextoBotonTema));
+            }
+        }
+    }
+
+    public string TextoBotonTema => _temaOscuro ? "☀ Claro" : "☾ Oscuro";
+
     public bool MostrarEcualizador
     {
         get => !_mostrarEstadisticas;

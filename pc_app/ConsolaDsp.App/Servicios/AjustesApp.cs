@@ -12,6 +12,7 @@ public sealed class AjustesApp
     public string? Puerto { get; set; }
     public int Preset { get; set; } = 0;
     public int VolumenPct { get; set; } = Config.VolumenDefPct;
+    public bool TemaOscuro { get; set; } = true;
     public string? CarpetaAudio { get; set; }
     /// <summary>Carpeta de música: todas sus canciones (y las de sus subcarpetas) salen en la lista.</summary>
     public string? CarpetaMusica { get; set; }

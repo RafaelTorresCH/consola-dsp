@@ -4,6 +4,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using ConsolaDsp.App.Servicios;
 
 namespace ConsolaDsp.App.Controles;
 
@@ -33,7 +34,11 @@ public sealed class Perilla : FrameworkElement
         Focusable = true;
         Cursor = Cursors.SizeNS;
         ToolTip = "Arrastra arriba o abajo. Doble clic: 0 dB";
+        Loaded += (_, _) => GestorTema.Cambiado += AlCambiarTema;
+        Unloaded += (_, _) => GestorTema.Cambiado -= AlCambiarTema;
     }
+
+    private void AlCambiarTema() => InvalidateVisual();
 
     public double Valor { get => (double)GetValue(ValorProperty); set => SetValue(ValorProperty, value); }
     public double Minimo { get => (double)GetValue(MinimoProperty); set => SetValue(MinimoProperty, value); }
@@ -100,7 +105,7 @@ public sealed class Perilla : FrameworkElement
         var borde = Recurso("Borde", Colors.DimGray);
 
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-        var pistaPen = new Pen(new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x30)), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        var pistaPen = new Pen(Recurso("PerillaPista", Color.FromRgb(0x28, 0x28, 0x30)), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         dc.DrawGeometry(null, pistaPen, Arco(c, r, -AnguloMax, AnguloMax));
 
         double angulo = AnguloDe(Valor);
@@ -110,20 +115,22 @@ public sealed class Perilla : FrameworkElement
             dc.DrawGeometry(null, valorPen, Arco(c, r, Math.Min(0, angulo), Math.Max(0, angulo)));
         }
 
-        // Dial mate minimalista
+        // Dial mate minimalista adaptado a Modo Oscuro / Claro
         double rc = r - 7;
-        var cuerpo = new RadialGradientBrush(Color.FromRgb(0x23, 0x23, 0x28), Color.FromRgb(0x16, 0x16, 0x1A))
+        var colCentro = (Recurso("PerillaCentro", Color.FromRgb(0x23, 0x23, 0x28)) as SolidColorBrush)?.Color ?? Color.FromRgb(0x23, 0x23, 0x28);
+        var colBorde = (Recurso("PerillaBorde", Color.FromRgb(0x16, 0x16, 0x1A)) as SolidColorBrush)?.Color ?? Color.FromRgb(0x16, 0x16, 0x1A);
+        var cuerpo = new RadialGradientBrush(colCentro, colBorde)
         {
             GradientOrigin = new Point(0.35, 0.28),
         };
-        dc.DrawEllipse(cuerpo, new Pen(new SolidColorBrush(Color.FromRgb(0x2E, 0x2E, 0x36)), 1), c, rc, rc);
+        dc.DrawEllipse(cuerpo, new Pen(Recurso("PerillaAnillo", Color.FromRgb(0x2E, 0x2E, 0x36)), 1), c, rc, rc);
         if (IsKeyboardFocused)
         {
             dc.DrawEllipse(null, new Pen(acento, 1), c, rc + 2, rc + 2);
         }
         var p0 = Polar(c, rc * 0.36, angulo);
         var p1 = Polar(c, rc * 0.80, angulo);
-        dc.DrawLine(new Pen(Brushes.White, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
+        dc.DrawLine(new Pen(Recurso("PerillaAguja", Colors.White), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
     }
 
     private double AnguloDe(double v)

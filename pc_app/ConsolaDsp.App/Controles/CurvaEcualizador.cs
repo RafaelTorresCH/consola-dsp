@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using ConsolaDsp.App.Servicios;
 using ConsolaDsp.App.ViewModels;
 using ConsolaDsp.Core;
 using ConsolaDsp.Core.Ecualizador;
@@ -43,7 +44,11 @@ public sealed class CurvaEcualizador : FrameworkElement
     {
         Focusable = false;
         ClipToBounds = true;
+        Loaded += (_, _) => GestorTema.Cambiado += AlCambiarTema;
+        Unloaded += (_, _) => GestorTema.Cambiado -= AlCambiarTema;
     }
+
+    private void AlCambiarTema() => InvalidateVisual();
 
     public IList<BandaViewModel>? Bandas { get => (IList<BandaViewModel>?)GetValue(BandasProperty); set => SetValue(BandasProperty, value); }
     public bool ModoAvanzado { get => (bool)GetValue(ModoAvanzadoProperty); set => SetValue(ModoAvanzadoProperty, value); }
@@ -112,19 +117,19 @@ public sealed class CurvaEcualizador : FrameworkElement
         var area = Area;
         double ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var tenue = Recurso("TextoTenue", Colors.DimGray);
-        var rejilla = new Pen(new SolidColorBrush(Color.FromRgb(0x1B, 0x1B, 0x20)), 1);
+        var rejilla = new Pen(Recurso("RejillaGrafica", Color.FromRgb(0x1B, 0x1B, 0x20)), 1);
         rejilla.Freeze();
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
 
-        // Fondo minimalista plano y sutil
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x13)),
-            new Pen(new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x25)), 1), area, 10, 10);
+        // Fondo minimalista plano adaptado a tema Oscuro / Claro
+        dc.DrawRoundedRectangle(Recurso("FondoGrafica", Color.FromRgb(0x10, 0x10, 0x13)),
+            new Pen(Recurso("Borde", Color.FromRgb(0x1F, 0x1F, 0x25)), 1), area, 10, 10);
 
         foreach (double marca in MarcasDb)
         {
             double y = Y(marca);
             dc.DrawLine(marca == 0
-                ? new Pen(new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x3A)), 1)
+                ? new Pen(Recurso("LineaCeroGrafica", Color.FromRgb(0x32, 0x32, 0x3A)), 1)
                 : rejilla,
                 new Point(area.Left + 1, y), new Point(area.Right - 1, y));
             Texto(dc, marca.ToString("+0;−0;0", CultureInfo.InvariantCulture), new Point(area.Left - 8, y), tenue, ppd, alinearDerecha: true);
@@ -175,6 +180,8 @@ public sealed class CurvaEcualizador : FrameworkElement
         dc.DrawGeometry(brillo, null, relleno);
         dc.DrawGeometry(null, new Pen(new SolidColorBrush(colorAcento), 2.2) { LineJoin = PenLineJoin.Round }, linea);
 
+        var centroPunto = Recurso("PuntoCentroGrafica", Color.FromRgb(0x0B, 0x0B, 0x0D));
+        var textoColor = Recurso("Texto", Colors.White);
         foreach (var b in bandas)
         {
             var p = PuntoDe(b, ajustes);
@@ -184,14 +191,14 @@ public sealed class CurvaEcualizador : FrameworkElement
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x45, colorAcento.R, colorAcento.G, colorAcento.B)), null, p,
                     RadioPunto + 7, RadioPunto + 7);
             }
-            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0D)), new Pen(new SolidColorBrush(colorAcento), 2.4), p, RadioPunto, RadioPunto);
-            dc.DrawEllipse(Brushes.White, null, p, 2, 2);
+            dc.DrawEllipse(centroPunto, new Pen(new SolidColorBrush(colorAcento), 2.4), p, RadioPunto, RadioPunto);
+            dc.DrawEllipse(new SolidColorBrush(colorAcento), null, p, 2, 2);
             if (ModoAvanzado || activo)
             {
                 double arriba = p.Y - 20 < area.Top + 8 ? p.Y + 20 : p.Y - 20;
                 string txt = ModoAvanzado ? b.DetalleTexto : b.GananciaTexto;
                 Texto(dc, txt, new Point(Math.Clamp(p.X, area.Left + 46, area.Right - 46), arriba),
-                    Recurso("Texto", Colors.White), ppd, centrar: true);
+                    textoColor, ppd, centrar: true);
             }
         }
     }
