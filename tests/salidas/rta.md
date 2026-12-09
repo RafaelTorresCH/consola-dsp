@@ -1,6 +1,6 @@
 # RTA de la Consola DSP
 
-Generado por `tools/rta.py` a partir de `tools/tareas.yaml`. Tiempos en ms. Todos los $C_i$ son **estimados** por conteo de operaciones (ver `tareas.yaml`); se reemplazan por los medidos con los contadores de la consola (c_max, us).
+Generado por `tools/rta.py` a partir de `tools/tareas.yaml`. Tiempos en ms. Los $C_i$ marcados como **medido** provienen del Analog Discovery 2 (ver `tareas.yaml`); el resto son **estimados** por conteo de operaciones.
 
 $$R_i = C_i + B_i + \sum_{h \in hp(i)} \left\lceil \frac{R_i + J_h}{T_h} \right\rceil C_h \qquad R_i \le D_i$$
 

@@ -33,7 +33,7 @@ flowchart LR
 | GPIO 12 | BCK del PCM5102A | Reloj de bit del I2S |
 | GPIO 13 | LCK del PCM5102A | Reloj de palabra (96 kHz) |
 | GPIO 14 | DIN del PCM5102A | Datos de audio |
-| 3V3 y GND | VIN y GND del PCM5102A | Alimentación (SCK, FMT, FLT y DEMP del módulo a GND) |
+| 5V y GND | VIN y GND del PCM5102A | Alimentación (SCK, FMT, FLT y DEMP del módulo a GND) |
 | Conector USB (nativo) | PC | Audio y órdenes |
 | Conector UART (CH343) | PC | Grabar el firmware y consola de depuración |
 
@@ -121,16 +121,16 @@ $$U = \sum \frac{C_i}{T_i} \qquad R_i = C_i + B_i + \sum_{h \in hp(i)} \left\lce
 | `coef` | 1,962 | 0,729 | 0,003 | 5,384 | 1,311 | 8 | sí |
 | `enlace_tx` | 0,234 | 0,343 | 0,003 | 9,776 | 1,654 | 10 | sí |
 
-$U_{PROCPU}$ estimada = 0,84; con C medidos = **0,315**. Los valores salen de `tools/rta.py` (`tests/salidas/rta.md`) a partir de los $C_i$ medidos en `tools/tareas.yaml`.
+$U_{PROCPU}$ estimada = 0,84; con C medidos = **0,315** (las 4 tareas principales de la tabla suman 0,294 y el 0,021 restante corresponde a las 3 ISRs y a los 3 hilos de menor prioridad `supervisor`, `presets_wq` y `consola` declarados en `tools/tareas.yaml`). En el RTA del PROCPU, el bloqueo de `0,040 ms` de ADR-002 (spinlock de `rx_usb`) aplica a las ISRs, mientras que los hilos mostrados en la tabla sufren un bloqueo máximo `B = 0,003 ms`. Los valores salen de `tools/rta.py` (`tests/salidas/rta.md`).
 
-**Contra lo medido** (el R real, del inicio del periodo al final del pulso, máximo en 60 s):
+**Contra lo medido** (máximo observado en 60 s con el Analog Discovery 2):
 
 | Requisito | Estimado | Medido | Plazo | Captura |
 |---|---|---|---|---|
-| REQ-01: periodo del bloque y ancho máximo de DIO 0 | 10 ms / 6,0 ms | 9,999 ms (9,996–10,002 ms) / 5,709 ms | 10 ms | 2 |
+| REQ-01: periodo del bloque y ancho máximo de DIO 0 ($R_{audio} \approx C_{audio}$) | 10 ms / 6,0 ms | 9,999 ms (9,996–10,002 ms) / 5,709 ms | 10 ms | 2 |
 | REQ-04: de la subida de DIO 7 a la siguiente subida de DIO 0 | 14,3 ms | 4,87 ms | 15 ms | 3 |
-| REQ-06: ancho máximo de DIO 2 | 3,3 ms | 0,525 ms | 20 ms | 1 |
-| REQ-07: pulsos en DIO 6 en operación continua | 0 | 0 | 0 | 1 |
+| REQ-06: ancho máximo de DIO 2 (`enlace_rx`) | 3,3 ms | 0,525 ms | 20 ms | 1 |
+| REQ-07: pulsos en DIO 6 en 60 s continuos (prueba de 10 min pendiente) | 0 | 0 | 0 | 1 |
 
 **Captura 2 — Periodo y C del audio** (DIO 0, periodo `9,999 ms` y ancho `5,69 ms` / máx `5,709 ms` en 60 s):
 
@@ -144,11 +144,12 @@ $U_{PROCPU}$ estimada = 0,84; con C medidos = **0,315**. Los valores salen de `t
 
 **Estado seguro declarado:** la salida en silencio. **Mecanismo:** el watchdog de hardware (ADR-006). **Cómo lo disparamos:** con el audio sonando, escribimos `colgar` en la consola de depuración: el hilo de audio deja de alimentar el watchdog.
 
-**Qué debe verse en la captura:** DIO 0 deja de pulsar (último bloque en `-8,744 ms`); `13,61 ms` después (`+4,866 ms`) DIO 8 (`LRCK`) deja de oscilar y el DAC entra en silencio por detección de reloj detenido, seguido del reinicio completo por watchdog de hardware (caída de GPIO 13 a 0). Medimos el tiempo entre el último pulso de DIO 0 y la detención de `LRCK`.
+**Qué debe verse en la captura:** DIO 0 termina su último bloque en `-8,744 ms`. A los `13,61 ms` (`+4,866 ms`) se vacía la cola DMA del I2S, DIO 8 (`LRCK`) deja de oscilar y el PCM5102A entra en silencio por detección de reloj detenido. Luego, en `+23 ms` (`~31,7 ms` tras la bajada del último bloque), el watchdog de hardware dispara el reinicio completo del SoC y GPIO 13 cae a 0.
 
 | | Esperado | Medido |
 |---|---|---|
-| Del último bloque a la detención de `LRCK` (silencio del DAC) | ≤ 30 ms | 13,61 ms |
+| Del último bloque a la detención de `LRCK` (silencio efectivo del DAC) | ≤ 30 ms | 13,61 ms |
+| Del último bloque a la caída de GPIO 13 por reinicio del watchdog | ~30 ms | ~31,7 ms (`+23 ms` en la traza) |
 
 **Captura 4 — El watchdog dispara** (DIO 0 y DIO 8, disparo Timeout > 10 ms en bajo de DIO 0; cursores en `-8,744 ms` y `+4,866 ms`, ΔX = `13,61 ms` ≤ 30 ms):
 

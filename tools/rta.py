@@ -234,10 +234,17 @@ def ms(us) -> str:
 
 
 def informe(res: dict) -> str:
+    origenes = {f["origen"] for n in res["nucleos"].values() for f in n["tareas"]}
+    if origenes == {"medido"}:
+        nota_origen = "Todos los $C_i$ son **medidos** en placa (ver `tareas.yaml`)."
+    elif "medido" in origenes:
+        nota_origen = ("Los $C_i$ marcados como **medido** provienen del Analog Discovery 2 "
+                       "(ver `tareas.yaml`); el resto son **estimados** por conteo de operaciones.")
+    else:
+        nota_origen = ("Todos los $C_i$ son **estimados** por conteo de operaciones (ver `tareas.yaml`); "
+                       "se reemplazan por los medidos con los contadores de la consola (c_max, us).")
     l = ["# RTA de la Consola DSP", "",
-         "Generado por `tools/rta.py` a partir de `tools/tareas.yaml`. Tiempos en ms. "
-         "Todos los $C_i$ son **estimados** por conteo de operaciones (ver `tareas.yaml`); "
-         "se reemplazan por los medidos con los contadores de la consola (c_max, us).", "",
+         f"Generado por `tools/rta.py` a partir de `tools/tareas.yaml`. Tiempos en ms. {nota_origen}", "",
          "$$R_i = C_i + B_i + \\sum_{h \\in hp(i)} \\left\\lceil \\frac{R_i + J_h}{T_h} "
          "\\right\\rceil C_h \\qquad R_i \\le D_i$$", "",
          "$B_i$: sección no expropiable más larga de las tareas de menor prioridad. "
