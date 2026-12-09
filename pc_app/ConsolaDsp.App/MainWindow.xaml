@@ -292,7 +292,7 @@
                 <Border Style="{StaticResource TarjetaStat}" Margin="5,0">
                     <StackPanel>
                         <TextBlock Text="BÚFER ESP32 Y FLUJO USB (EN VIVO)" Style="{StaticResource TituloStat}" />
-                        <ProgressBar Value="{Binding StatBuferPct}" Minimum="0" Maximum="100" Style="{StaticResource BarraBufer}" Margin="0,2,0,4" />
+                        <ProgressBar Value="{Binding StatBuferPct, Mode=OneWay}" Minimum="0" Maximum="100" Style="{StaticResource BarraBufer}" Margin="0,2,0,4" />
                         <TextBlock Text="{Binding StatBuferTexto}" Style="{StaticResource ValorStat}" Margin="0,0,0,3" TextTrimming="CharacterEllipsis" />
                         <DockPanel Margin="0,1">
                             <TextBlock Text="Flujo USB:" Style="{StaticResource EtiquetaStat}" />
