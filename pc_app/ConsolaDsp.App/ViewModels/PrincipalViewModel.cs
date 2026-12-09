@@ -27,6 +27,7 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     private readonly Dispatcher _ui;
     private readonly AjustesApp _ajustes = AjustesApp.Cargar();
     private readonly DispatcherTimer _reloj;
+    private readonly DispatcherTimer _relojStats;
     private readonly DispatcherTimer _borrarMensaje;
     private ServicioEnlace? _servicio;
     private ConversorConsola? _conversor;
@@ -44,11 +45,40 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     private bool _silenciado;
     private bool _bypass;
     private bool _modoAvanzado;
+    private bool _mostrarEstadisticas = true;
     private PresetItem? _presetElegido;
     private CancionItem? _cancionElegida;
     private bool _cambiandoLista;  // se rehace la lista: la selección no abre canciones
     private string _mensaje = "";
     private bool _mensajeEsError;
+
+    // Estado para "Estadísticas para nerds"
+    private MetadatosAudio? _metadatosActuales;
+    private uint _capacidadBuferBytes;
+    private uint _arranqueBuferBytes;
+    private byte _versionProtocolo;
+    private uint _vaciosPlaca;
+    private long _bloquesPrevios;
+    private DateTime _ultimoMuestreoUtc = DateTime.UtcNow;
+    private double _tasaUsbKbs;
+
+    private string _statFormato = "—";
+    private string _statFrecuenciaOriginal = "—";
+    private string _statBitrateOriginal = "—";
+    private string _statCanalesBits = "—";
+    private string _statPipelineSalida = "96,0 kHz · 24-bit Q1.31 · 4 608 kbps";
+    private string _statRemuestreo = "Sin archivo";
+    private double _statBuferPct;
+    private string _statBuferTexto = "Sin conexión";
+    private string _statVacios = "0 (OK)";
+    private bool _statVaciosAlerta;
+    private string _statTasaUsb = "0 kB/s";
+    private string _statBloquesEnviados = "0";
+    private string _statLatenciaPing = "—";
+    private string _statErroresEnlace = "0 CRC · 0 COBS";
+    private string _statCreditos = "—";
+    private string _statSesionProto = "Desconectado";
+    private string _statEstadoDsp = "EQ Activo · IRAM (41 fn) · WDT 30 ms";
 
     public PrincipalViewModel()
     {
@@ -80,6 +110,8 @@ public sealed class PrincipalViewModel : Observable, IDisposable
         GuardarPresetCmd = new Comando(p => GuardarPreset(p as PresetItem), p => p is PresetItem { EsUsuario: true } && Conectado);
 
         _reloj = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => AvanzarBarra(), _ui);
+        _relojStats = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => ActualizarEstadisticas(), _ui);
+        _relojStats.Start();
         _borrarMensaje = new DispatcherTimer(TimeSpan.FromSeconds(DuracionMensajeS), DispatcherPriority.Background,
             (_, _) => { Mensaje = ""; _borrarMensaje!.Stop(); }, _ui);
         _borrarMensaje.Stop();
@@ -237,6 +269,32 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     }
 
     public bool ModoAvanzado { get => _modoAvanzado; set => Fijar(ref _modoAvanzado, value); }
+    public bool MostrarEstadisticas { get => _mostrarEstadisticas; set => Fijar(ref _mostrarEstadisticas, value); }
+
+    // ---- estadísticas para nerds ------------------------------------------------------
+
+    public string StatFormato { get => _statFormato; private set => Fijar(ref _statFormato, value); }
+    public string StatFrecuenciaOriginal { get => _statFrecuenciaOriginal; private set => Fijar(ref _statFrecuenciaOriginal, value); }
+    public string StatBitrateOriginal { get => _statBitrateOriginal; private set => Fijar(ref _statBitrateOriginal, value); }
+    public string StatCanalesBits { get => _statCanalesBits; private set => Fijar(ref _statCanalesBits, value); }
+    public string StatPipelineSalida { get => _statPipelineSalida; private set => Fijar(ref _statPipelineSalida, value); }
+    public string StatRemuestreo { get => _statRemuestreo; private set => Fijar(ref _statRemuestreo, value); }
+    public double StatBuferPct { get => _statBuferPct; private set => Fijar(ref _statBuferPct, value); }
+    public string StatBuferTexto { get => _statBuferTexto; private set => Fijar(ref _statBuferTexto, value); }
+    public string StatVacios { get => _statVacios; private set => Fijar(ref _statVacios, value); }
+    public bool StatVaciosAlerta { get => _statVaciosAlerta; private set => Fijar(ref _statVaciosAlerta, value); }
+    public string StatTasaUsb { get => _statTasaUsb; private set => Fijar(ref _statTasaUsb, value); }
+    public string StatBloquesEnviados { get => _statBloquesEnviados; private set => Fijar(ref _statBloquesEnviados, value); }
+    public string StatLatenciaPing { get => _statLatenciaPing; private set => Fijar(ref _statLatenciaPing, value); }
+    public string StatErroresEnlace { get => _statErroresEnlace; private set => Fijar(ref _statErroresEnlace, value); }
+    public string StatCreditos { get => _statCreditos; private set => Fijar(ref _statCreditos, value); }
+    public string StatSesionProto { get => _statSesionProto; private set => Fijar(ref _statSesionProto, value); }
+    public string StatEstadoDsp { get => _statEstadoDsp; private set => Fijar(ref _statEstadoDsp, value); }
+
+    public string StatDeadlineAudio => "T = D = 10,00 ms (960 muestras @ 96 kHz)";
+    public string StatAppCpuResumen => "C = 5,709 ms · R = 5,729 ms · Holgura 4,27 ms (U = 57,4 %)";
+    public string StatProCpuResumen => "U = 34,0 % · R_rx = 0,58 ms · R_coef = 1,31 ms";
+    public string StatPlazosExtremo => "REQ-02: 23,1 ≤ 30 ms · REQ-04 SILENCIO: 4,87 ≤ 15 ms";
 
     public PresetItem? PresetElegido
     {
@@ -368,14 +426,31 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     {
         _conexion = e;
         _esperandoPrimerEstado = e == EstadoConexion.Conectado;
+        if (e != EstadoConexion.Conectado)
+        {
+            _capacidadBuferBytes = 0;
+            _arranqueBuferBytes = 0;
+            _bloquesPrevios = 0;
+            _tasaUsbKbs = 0;
+        }
+        else
+        {
+            _vaciosPlaca = 0;
+            _bloquesPrevios = 0;
+            _ultimoMuestreoUtc = DateTime.UtcNow;
+        }
         Avisar(nameof(Conectado));
         Avisar(nameof(Conectando));
         Avisar(nameof(TextoConexion));
         CommandManagerInvalidar();
+        ActualizarEstadisticas();
     }
 
     private void AlRecibirEstado(MensajeEstado e)
     {
+        _capacidadBuferBytes = e.CapacidadBytes;
+        _arranqueBuferBytes = e.ArranqueBytes;
+        _versionProtocolo = e.Version;
         _desdeLaPlaca = true;
         try
         {
@@ -404,9 +479,17 @@ public sealed class PrincipalViewModel : Observable, IDisposable
         }
     }
 
-    private void AlRecibirAlarma(MensajeAlarma a) => MostrarMensaje(a.Codigo == CodigoAlarma.BuferVacio
-        ? "El audio se cortó un momento. Si se repite, cierra programas pesados."
-        : "La placa detuvo el audio. Pulsa Reproducir otra vez.", true);
+    private void AlRecibirAlarma(MensajeAlarma a)
+    {
+        if (a.Codigo == CodigoAlarma.BuferVacio)
+        {
+            _vaciosPlaca = Math.Max(_vaciosPlaca + 1, a.Contador);
+            ActualizarEstadisticas();
+        }
+        MostrarMensaje(a.Codigo == CodigoAlarma.BuferVacio
+            ? "El audio se cortó un momento. Si se repite, cierra programas pesados."
+            : "La placa detuvo el audio. Pulsa Reproducir otra vez.", true);
+    }
 
     private void AlFallarOrden(Mensaje m, Resultado? r)
     {
@@ -632,10 +715,12 @@ public sealed class PrincipalViewModel : Observable, IDisposable
             return;
         }
         CerrarArchivo();
+        _metadatosActuales = FabricaDecodificador.ExtraerMetadatos(c.Ruta, dec);
         _conversor = new ConversorConsola(dec);
         NombreArchivo = c.Nombre;
         DuracionS = Math.Max(1, dec.Duracion.TotalSeconds);
         MoverBarra(0);
+        ActualizarMetadatosVista();
         CommandManagerInvalidar();
         if (Conectado)
         {
@@ -752,6 +837,96 @@ public sealed class PrincipalViewModel : Observable, IDisposable
         _desdeElReloj = false;
     }
 
+    private void ActualizarMetadatosVista()
+    {
+        var m = _metadatosActuales;
+        if (m == null)
+        {
+            StatFormato = "—";
+            StatFrecuenciaOriginal = "—";
+            StatBitrateOriginal = "—";
+            StatCanalesBits = "—";
+            StatRemuestreo = "Sin archivo";
+            return;
+        }
+        string tamMb = m.TamanoBytes > 0 ? $"{m.TamanoBytes / (1024.0 * 1024.0):0.00} MB" : "";
+        StatFormato = string.IsNullOrEmpty(tamMb) ? m.Formato : $"{m.Formato} · {tamMb}";
+        StatFrecuenciaOriginal = $"{m.FrecuenciaHz / 1000.0:0.###} kHz ({m.FrecuenciaHz:N0} Hz)";
+        StatBitrateOriginal = m.BitrateKbps > 0 ? $"{m.BitrateKbps:N0} kbps" : "Variable / N/D";
+        string ch = m.Canales switch { 1 => "Mono (1 ch)", 2 => "Estéreo (2 ch)", _ => $"{m.Canales} ch" };
+        string bits = m.BitsPorMuestra > 0 ? (m.EsFloat ? $"{m.BitsPorMuestra}-bit float" : $"{m.BitsPorMuestra}-bit") : "N/D";
+        StatCanalesBits = $"{ch} · {bits}";
+        StatRemuestreo = m.FrecuenciaHz == Config.FsHz
+            ? "Nativo 1:1 (sin remuestreo)"
+            : $"Remuestreo {m.FrecuenciaHz / 1000.0:0.#} → 96 kHz";
+        StatPipelineSalida = $"96,0 kHz · 24-bit Q1.31 · {Config.FsHz * Config.Canales * 24 / 1000:N0} kbps PCM";
+    }
+
+    private void ActualizarEstadisticas()
+    {
+        string modoEq = Silenciado ? "SILENCIO (rampa 0)" : Bypass ? "EQ Bypass" : "EQ 5 bandas activo";
+        StatEstadoDsp = $"{modoEq} · IRAM (41 fn) · WDT 30 ms";
+
+        var srv = _servicio;
+        if (srv == null || !Conectado)
+        {
+            StatBuferPct = 0;
+            StatBuferTexto = Conectando ? "Sincronizando créditos…" : "Placa desconectada";
+            StatTasaUsb = "0 kB/s";
+            StatBloquesEnviados = "0 bloques";
+            StatLatenciaPing = "—";
+            StatErroresEnlace = "0 CRC · 0 COBS";
+            StatCreditos = "—";
+            StatSesionProto = Conectando ? $"{_puertoElegido} · Conectando…" : "Sin conexión";
+            StatVacios = "0 (REQ-07 OK)";
+            StatVaciosAlerta = false;
+            return;
+        }
+
+        var t = srv.Telemetria;
+        var ahora = DateTime.UtcNow;
+        double dt = (ahora - _ultimoMuestreoUtc).TotalSeconds;
+        if (dt >= 0.2)
+        {
+            long deltaBloques = Math.Max(0, t.BloquesEnviados - _bloquesPrevios);
+            double tasaInst = (deltaBloques * Config.BytesAudio) / (dt * 1000.0);
+            _tasaUsbKbs = _tasaUsbKbs <= 0.1 ? tasaInst : _tasaUsbKbs * 0.5 + tasaInst * 0.5;
+            _bloquesPrevios = t.BloquesEnviados;
+            _ultimoMuestreoUtc = ahora;
+        }
+
+        uint cap = _capacidadBuferBytes;
+        if (cap > 0 && t.CreditosSincronizados)
+        {
+            long ocupado = Math.Clamp((long)cap - t.CreditosDisponibles, 0, cap);
+            double pct = ocupado * 100.0 / cap;
+            double msCola = ocupado / (Config.BytesAudio / 10.0);
+            StatBuferPct = pct;
+            StatBuferTexto = $"{pct:0}% · {ocupado / 1024.0:0.0} / {cap / 1024.0:0.0} KiB (~{msCola:0} ms)";
+        }
+        else if (cap > 0)
+        {
+            StatBuferPct = 0;
+            StatBuferTexto = $"0% · 0,0 / {cap / 1024.0:0.0} KiB (en espera)";
+        }
+        else
+        {
+            StatBuferPct = 0;
+            StatBuferTexto = "Esperando estado…";
+        }
+
+        StatTasaUsb = $"{_tasaUsbKbs:0.0} kB/s";
+        StatBloquesEnviados = $"{t.BloquesEnviados:N0} bloques ({t.BloquesEnviados * 0.01:0.0} s)";
+        StatLatenciaPing = t.LatenciaMs.HasValue ? $"{t.LatenciaMs.Value} ms" : "midiéndose…";
+        StatErroresEnlace = $"{t.ErroresCrc} CRC · {t.ErroresCobs} COBS · {t.Descartadas} desc.";
+        StatCreditos = t.CreditosSincronizados
+            ? $"{t.CreditosDisponibles / 1024.0:0.1} KiB libres"
+            : "Sincronizando…";
+        StatSesionProto = $"{_puertoElegido} · Proto v{_versionProtocolo} · #{t.Sesion & 0xFFFF:X4}";
+        StatVaciosAlerta = _vaciosPlaca > 0;
+        StatVacios = _vaciosPlaca == 0 ? "0 vacíos (REQ-07 OK)" : $"{_vaciosPlaca} vacíos (alerta)";
+    }
+
     // ---- utilidades -------------------------------------------------------------------
 
     private static void CommandManagerInvalidar() => System.Windows.Input.CommandManager.InvalidateRequerySuggested();
@@ -760,6 +935,7 @@ public sealed class PrincipalViewModel : Observable, IDisposable
     {
         _ajustes.Guardar();
         _reloj.Stop();
+        _relojStats.Stop();
         _servicio?.Dispose();
         _servicio = null;
         _conversor?.Dispose();

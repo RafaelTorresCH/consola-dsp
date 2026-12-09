@@ -6,6 +6,19 @@ using System.Collections.Concurrent;
 
 namespace ConsolaDsp.Core.Enlace;
 
+/// <summary>Foto inmutable de la telemetría del enlace para lectura segura desde la UI.</summary>
+public sealed record InstantaneaTelemetria(
+    EstadoConexion Estado,
+    uint Sesion,
+    long BloquesEnviados,
+    int? LatenciaMs,
+    int CreditosDisponibles,
+    bool CreditosSincronizados,
+    long ErroresCrc,
+    long ErroresCobs,
+    long ErroresLongitud,
+    long Descartadas);
+
 public sealed class ServicioEnlace : IDisposable
 {
     private const int EsperaLecturaMs = 2;
@@ -14,6 +27,8 @@ public sealed class ServicioEnlace : IDisposable
     private readonly ConcurrentQueue<Action<SesionEnlace>> _cola = new();
     private readonly Thread _hilo;
     private volatile bool _salir;
+    private volatile InstantaneaTelemetria _telemetria = new(
+        EstadoConexion.Desconectado, 0, 0, null, 0, false, 0, 0, 0, 0);
 
     public ServicioEnlace(ITransporte transporte, IReloj? reloj = null)
     {
@@ -24,6 +39,9 @@ public sealed class ServicioEnlace : IDisposable
 
     /// <summary>Solo para suscribirse a eventos antes de Arrancar; el resto, con Encolar.</summary>
     public SesionEnlace Sesion { get; }
+
+    /// <summary>Última instantánea de telemetría (lectura atómica desde cualquier hilo).</summary>
+    public InstantaneaTelemetria Telemetria => _telemetria;
 
     /// <summary>Error de E/S que cerró el enlace (cable desconectado, puerto tomado).</summary>
     public event Action<Exception>? Fallo;
@@ -53,6 +71,18 @@ public sealed class ServicioEnlace : IDisposable
                     Sesion.AlRecibir(bufer.AsSpan(0, n));
                 }
                 Sesion.Atender();
+                var err = Sesion.Errores;
+                _telemetria = new InstantaneaTelemetria(
+                    Sesion.Estado,
+                    Sesion.Sesion,
+                    Sesion.BloquesEnviados,
+                    Sesion.LatenciaMs,
+                    Sesion.Creditos.Disponible,
+                    Sesion.Creditos.Sincronizado,
+                    err.Crc,
+                    err.Cobs,
+                    err.Longitud,
+                    Sesion.Descartadas);
             }
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or TimeoutException)

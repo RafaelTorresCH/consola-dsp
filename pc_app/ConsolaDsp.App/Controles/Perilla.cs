@@ -110,20 +110,20 @@ public sealed class Perilla : FrameworkElement
             dc.DrawGeometry(null, valorPen, Arco(c, r, Math.Min(0, angulo), Math.Max(0, angulo)));
         }
 
-        // cuerpo con un degradado suave y el indicador
+        // cuerpo metálico oscuro estilo consola profesional
         double rc = r - 9;
-        var cuerpo = new RadialGradientBrush(Colors.White, Color.FromRgb(0xE1, 0xE5, 0xEA))
+        var cuerpo = new RadialGradientBrush(Color.FromRgb(0x2D, 0x3A, 0x4F), Color.FromRgb(0x14, 0x1B, 0x28))
         {
-            GradientOrigin = new Point(0.35, 0.3),
+            GradientOrigin = new Point(0.35, 0.28),
         };
-        dc.DrawEllipse(cuerpo, new Pen(new SolidColorBrush(Color.FromRgb(0xC9, 0xCF, 0xD8)), 1.5), c, rc, rc);
+        dc.DrawEllipse(cuerpo, new Pen(new SolidColorBrush(Color.FromRgb(0x3B, 0x4C, 0x66)), 1.5), c, rc, rc);
         if (IsKeyboardFocused)
         {
-            dc.DrawEllipse(null, new Pen(Recurso("AcentoClaro", Colors.LightBlue), 1), c, rc + 2, rc + 2);
+            dc.DrawEllipse(null, new Pen(Recurso("AcentoClaro", Colors.LightBlue), 1.2), c, rc + 2, rc + 2);
         }
-        var p0 = Polar(c, rc * 0.35, angulo);
+        var p0 = Polar(c, rc * 0.34, angulo);
         var p1 = Polar(c, rc * 0.82, angulo);
-        dc.DrawLine(new Pen(Recurso("Texto", Colors.Black), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
+        dc.DrawLine(new Pen(Recurso("AcentoClaro", Colors.LightSkyBlue), 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, p0, p1);
     }
 
     private double AnguloDe(double v)

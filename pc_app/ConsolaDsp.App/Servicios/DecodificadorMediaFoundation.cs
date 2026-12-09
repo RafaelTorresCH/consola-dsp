@@ -22,6 +22,8 @@ public sealed class DecodificadorMediaFoundation : IDecodificador
 
     public int FrecuenciaHz => _lector.WaveFormat.SampleRate;
     public int Canales => _lector.WaveFormat.Channels;
+    public int BitsPorMuestra => _lector.WaveFormat.BitsPerSample;
+    public bool EsFloat => _lector.WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat;
     public TimeSpan Duracion => _lector.TotalTime;
 
     public int Leer(float[] destino, int cuadros) => _muestras.Read(destino, 0, cuadros * Canales) / Canales;
@@ -65,4 +67,67 @@ public static class FabricaDecodificador
                 "Windows no puede abrir este archivo. Prueba con MP3, WAV, FLAC o AAC.");
         }
     }
+
+    /// <summary>Extrae tipo de archivo, frecuencia original, profundidad y bitrate estimado/exacto.</summary>
+    public static MetadatosAudio ExtraerMetadatos(string ruta, IDecodificador dec)
+    {
+        string ext = Path.GetExtension(ruta).TrimStart('.').ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(ext))
+        {
+            ext = "AUDIO";
+        }
+        long tamBytes = 0;
+        try
+        {
+            tamBytes = new FileInfo(ruta).Length;
+        }
+        catch (IOException)
+        {
+            // archivo remoto o inaccesible
+        }
+
+        int bits = 0;
+        bool esFloat = false;
+        bool esPcmSinCompresion = false;
+        if (dec is LectorWav wav)
+        {
+            bits = wav.Bits;
+            esFloat = wav.EsFloat;
+            esPcmSinCompresion = true;
+        }
+        else if (dec is DecodificadorMediaFoundation mf)
+        {
+            bits = mf.BitsPorMuestra;
+            esFloat = mf.EsFloat;
+            esPcmSinCompresion = ext == "WAV";
+        }
+
+        double bitrateKbps = 0;
+        if (esPcmSinCompresion && bits > 0)
+        {
+            bitrateKbps = dec.FrecuenciaHz * dec.Canales * bits / 1000.0;
+        }
+        else if (tamBytes > 0 && dec.Duracion.TotalSeconds > 0.1)
+        {
+            bitrateKbps = (tamBytes * 8.0) / (dec.Duracion.TotalSeconds * 1000.0);
+        }
+
+        return new MetadatosAudio(
+            Formato: ext,
+            FrecuenciaHz: dec.FrecuenciaHz,
+            Canales: dec.Canales,
+            BitsPorMuestra: bits,
+            EsFloat: esFloat,
+            BitrateKbps: bitrateKbps,
+            TamanoBytes: tamBytes);
+    }
 }
+
+public sealed record MetadatosAudio(
+    string Formato,
+    int FrecuenciaHz,
+    int Canales,
+    int BitsPorMuestra,
+    bool EsFloat,
+    double BitrateKbps,
+    long TamanoBytes);
