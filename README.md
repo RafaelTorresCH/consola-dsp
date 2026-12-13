@@ -4,7 +4,7 @@ Hicimos una consola de audio: una aplicación de Windows reproduce música a tra
 
 | | |
 |---|---|
-| **Estado** | 🟢 Funciona en placa de punta a punta |
+| **Estado** |  Funciona en placa de punta a punta |
 | **Contexto** | Proyecto final del curso Sistemas de Tiempo Real |
 | **Hardware** | ESP32-S3 DevKitC-1 N16R8 · módulo DAC PCM5102A |
 | **Software** | Zephyr RTOS `bf226c6` (AMP, una imagen por núcleo) · C11 · C# .NET 8 + WPF · Python para pruebas y análisis |
